@@ -11,6 +11,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   resolve: {
+    extensions: ['.tsx', '.ts', '.jsx', '.js'],
     alias: {
       // Alias @ to the src directory
       '@': path.resolve(__dirname, './src'),
@@ -19,4 +20,13 @@ export default defineConfig({
 
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ['**/*.svg', '**/*.csv'],
+
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: true
+      }
+    }
+  }
 })

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext'
 import { ArrowLeft, Wallet, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { motion } from 'motion/react';
@@ -8,8 +9,30 @@ export function RechargeCard() {
   const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
   const [customAmount, setCustomAmount] = useState('');
   
-  const currentBalance = 4200;
+  const { user } = useAuth()
+  const [currentBalance, setCurrentBalance] = useState(0)
+  const [isLoadingBalance, setIsLoadingBalance] = useState(true)
   const quickAmounts = [1000, 5000, 10000, 20000, 50000, 100000];
+
+  useEffect(() => {
+  const fetchBalance = async () => {
+    try {
+      const res = await fetch('/api/auth/cuenta', {
+        headers: { Authorization: `Bearer ${user?.token}` }
+      })
+      if (res.status === 401) return
+      const data = await res.json()
+      console.log('data cuenta:', data)
+      setCurrentBalance(data.saldo ?? 0)
+    } catch (err) {
+      console.error('Error cargando saldo', err)
+    } finally {
+      setIsLoadingBalance(false)
+    }
+  }
+
+  if (user?.token) fetchBalance()
+}, [user])
 
   const handleContinue = () => {
     const amount = selectedAmount || parseFloat(customAmount);
@@ -20,7 +43,7 @@ export function RechargeCard() {
 
   const getTotal = () => {
     const amount = selectedAmount || parseFloat(customAmount) || 0;
-    return currentBalance + amount;
+    return (currentBalance || 0) + amount;
   };
 
   const isValidAmount = selectedAmount !== null || (customAmount && parseFloat(customAmount) > 0);
@@ -48,7 +71,12 @@ export function RechargeCard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-indigo-100 text-sm mb-1">Saldo disponible</p>
-              <h2 className="text-white text-3xl font-semibold">${currentBalance.toLocaleString('es-CO')}</h2>
+              <h2 className="text-white text-3xl font-semibold">
+                {isLoadingBalance
+                  ? 'Cargando...'
+                  : `$${currentBalance.toLocaleString('es-CO')}`
+                }
+              </h2>
             </div>
             <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center">
               <Wallet className="text-white" size={28} />
@@ -123,7 +151,9 @@ export function RechargeCard() {
           >
             <div className="flex items-center justify-between mb-3">
               <span className="text-gray-700">Saldo actual</span>
-              <span className="font-semibold text-gray-900">${currentBalance.toLocaleString('es-CO')}</span>
+                <span className="font-semibold text-gray-900">
+                  ${(currentBalance || 0).toLocaleString('es-CO')}
+                </span>
             </div>
             <div className="flex items-center justify-between mb-3">
               <span className="text-gray-700">Recarga de saldo</span>
@@ -133,9 +163,9 @@ export function RechargeCard() {
             </div>
             <div className="pt-3 border-t border-emerald-200 flex items-center justify-between">
               <span className="font-semibold text-gray-900">Nuevo saldo</span>
-              <span className="text-2xl font-semibold text-emerald-600">
-                ${getTotal().toLocaleString('es-CO')}
-              </span>
+                <span className="text-2xl font-semibold text-emerald-600">
+                  ${(getTotal() || 0).toLocaleString('es-CO')}
+                </span>
             </div>
           </motion.div>
         )}

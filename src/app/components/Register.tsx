@@ -39,21 +39,38 @@ export function Register() {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleRegister = (e: React.FormEvent) => {
-    e.preventDefault();
+const handleRegister = async (e: React.FormEvent) => {
+  e.preventDefault()
 
-    if (!validateForm()) {
-      return;
+  if (!validateForm()) return
+
+  setIsLoading(true)
+
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nombre: formData.name,
+        email: formData.email,
+        password: formData.password,
+      }),
+    })
+
+    const data = await res.json()
+
+    if (!res.ok) {
+      setErrors({ email: data.error || 'Error al crear la cuenta' })
+      return
     }
 
-    setIsLoading(true);
-
-    // Simulate registration
-    setTimeout(() => {
-      setIsLoading(false);
-      navigate('/home');
-    }, 1000);
-  };
+    navigate('/home')
+  } catch (err) {
+    setErrors({ email: 'Error de conexión con el servidor' })
+  } finally {
+    setIsLoading(false)
+  }
+}
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-600 via-indigo-600 to-purple-700 flex items-center justify-center px-6 py-12">

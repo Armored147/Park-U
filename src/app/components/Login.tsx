@@ -3,25 +3,53 @@ import { useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { Mail, Lock, LogIn, UserPlus } from 'lucide-react';
 
+import { useAuth } from '../context/AuthContext'
+
+
 export function Login() {
+  const { setUser } = useAuth()
   const navigate = useNavigate();
+  const [error, setError] = useState<string>('')
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
+const handleLogin = async (e: React.FormEvent) => {
+  e.preventDefault()
+  setIsLoading(true)
+  setError('')
 
-    // Simulate login
-    setTimeout(() => {
-      setIsLoading(false);
-      navigate('/home');
-    }, 1000);
-  };
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: formData.email,
+        password: formData.password,
+      }),
+    })
 
+    const data = await res.json()
+
+    if (!res.ok) {
+      setError(data.error || 'Credenciales incorrectas')
+      return
+    }
+
+  setUser({
+    id: data.user.id,
+    email: data.user.email,
+    token: data.session.access_token
+  })
+    navigate('/home')
+  } catch (err) {
+    setError('Error de conexión con el servidor')
+  } finally {
+    setIsLoading(false)
+  }
+}
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-600 via-purple-600 to-indigo-700 flex items-center justify-center px-6">
       <motion.div
@@ -100,6 +128,11 @@ export function Login() {
                 ¿Olvidaste tu contraseña?
               </button>
             </div>
+
+            {/* Error Message */}
+            {error && (
+              <p className="text-red-500 text-sm text-center">{error}</p>
+            )}
 
             {/* Login Button */}
             <button

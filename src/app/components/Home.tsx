@@ -1,11 +1,32 @@
 import { useNavigate } from 'react-router';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext'
 import { ParkingSquare, CreditCard, User, ChevronRight, Car, Clock } from 'lucide-react';
 import { motion } from 'motion/react';
 
 export function Home() {
   const navigate = useNavigate();
+  
+  const { user } = useAuth()
+  const [balance, setBalance] = useState(0)
 
-  const balance = 4200;
+  useEffect(() => {
+    const fetchBalance = async () => {
+      try {
+        const res = await fetch('/api/auth/cuenta', {
+          headers: { Authorization: `Bearer ${user?.token}` }
+        })
+        if (!res.ok) return
+        const data = await res.json()
+        setBalance(data.saldo ?? 0)
+      } catch (err) {
+        console.error('Error cargando saldo', err)
+      }
+    }
+
+    if (user?.token) fetchBalance()
+  }, [user])
+    
   const currentParking = {
     active: true,
     spot: 'A-24',
@@ -30,7 +51,7 @@ export function Home() {
       icon: User, 
       label: 'Perfil', 
       color: 'bg-purple-100 text-purple-600',
-      path: '/profile'
+      path: '/home/profile'  
     },
   ];
 

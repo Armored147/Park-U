@@ -1,29 +1,77 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../context/AuthContext'
 import { ArrowLeft, User, Mail, Phone, Lock, CreditCard, Bell, Shield, LogOut, ChevronRight, Edit2, Check, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 
 export function Profile() {
-  const navigate = useNavigate();
-  const [isEditing, setIsEditing] = useState(false);
-  const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [formData, setFormData] = useState({
-    name: 'Isis Amaya',
-    email: 'icamayaa@eafit.edu.co',
-    phone: '+57 (312) 640-5591',
-  });
-  const [tempData, setTempData] = useState(formData);
+  const { logout, user } = useAuth()
+  const navigate = useNavigate()
+  const [isEditing, setIsEditing] = useState(false)
+  const [showLogoutModal, setShowLogoutModal] = useState(false)
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true)
+  const [formData, setFormData] = useState({ nombre: '', email: '', telefono: '' })
+  const [tempData, setTempData] = useState(formData)
+  const [vehiculosCount, setVehiculosCount] = useState(0)
 
-  const handleSave = () => {
-    setFormData(tempData);
-    setIsEditing(false);
-  };
+useEffect(() => {
+  const fetchProfile = async () => {
+    try {
+      const res = await fetch('/api/auth/profile', {
+        headers: { Authorization: `Bearer ${user?.token}` }
+      })
 
-  const handleCancel = () => {
-    setTempData(formData);
-    setIsEditing(false);
-  };
+    if (res.status === 401) { 
+      await logout()
+      navigate('/')
+      return
+    }
 
+      const data = await res.json()
+      const profile = { nombre: data.nombre, email: data.email, telefono: data.telefono }
+      setFormData(profile)
+      setTempData(profile)
+
+      const resVehiculos = await fetch('/api/auth/vehiculos', {
+        headers: { Authorization: `Bearer ${user?.token}` }
+      })
+      const dataVehiculos = await resVehiculos.json()
+      setVehiculosCount(dataVehiculos.vehiculos.length)
+
+    } catch (err) {
+      console.error('Error cargando perfil', err)
+    } finally {
+      setIsLoadingProfile(false)
+    }
+  }
+
+
+  if (user?.token) fetchProfile()
+}, [user])
+
+
+const handleSave = async () => {
+  try {
+    const res = await fetch('/api/auth/profile', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${user?.token}`
+      },
+      body: JSON.stringify({ nombre: tempData.nombre,  telefono: tempData.telefono })
+    })
+    if (!res.ok) throw new Error('Error al guardar')
+    setFormData(tempData)
+    setIsEditing(false)
+  } catch (err) {
+    console.error('Error guardando perfil', err)
+  }
+}
+
+const handleCancel = () => {
+  setTempData(formData)
+  setIsEditing(false)
+}
   const settingsSections = [
     {
       title: 'Cuenta',
@@ -42,15 +90,21 @@ export function Profile() {
     },
   ];
 
-  const handleLogout = () => {
-    // Simulate logout
-    setShowLogoutModal(false);
-    setTimeout(() => {
-      navigate('/');
-    }, 500);
-  };
+  const handleLogout = async () => {
+    await logout()
+    navigate('/')
+  }
+
+  if (isLoadingProfile) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    )
+  }
 
   return (
+
     <div className="min-h-screen pb-6">
       {/* Header */}
       <div className="bg-gradient-to-br from-indigo-600 to-indigo-700 pt-12 pb-20 px-6 rounded-b-3xl shadow-lg">
@@ -83,7 +137,7 @@ export function Profile() {
           <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center mb-3 shadow-lg">
             <User className="text-indigo-600" size={48} />
           </div>
-          <h2 className="text-white text-xl font-semibold">{formData.name}</h2>
+          <h2 className="text-white text-xl font-semibold">{formData.nombre}</h2>
         </motion.div>
       </div>
 
@@ -125,12 +179,12 @@ export function Profile() {
                 {isEditing ? (
                   <input
                     type="text"
-                    value={tempData.name}
-                    onChange={(e) => setTempData({ ...tempData, name: e.target.value })}
+                    value={tempData.nombre}
+                    onChange={(e) => setTempData({ ...tempData, nombre: e.target.value })}
                     className="w-full px-3 py-2 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-indigo-500"
                   />
                 ) : (
-                  <p className="font-medium text-gray-900">{formData.name}</p>
+                  <p className="font-medium text-gray-900">{formData.nombre}</p>
                 )}
               </div>
             </div>
@@ -165,12 +219,12 @@ export function Profile() {
                 {isEditing ? (
                   <input
                     type="tel"
-                    value={tempData.phone}
-                    onChange={(e) => setTempData({ ...tempData, phone: e.target.value })}
+                    value={tempData.telefono}
+                    onChange={(e) => setTempData({ ...tempData, telefono: e.target.value })}
                     className="w-full px-3 py-2 border-2 border-gray-200 rounded-lg focus:outline-none focus:border-indigo-500"
                   />
                 ) : (
-                  <p className="font-medium text-gray-900">{formData.phone}</p>
+                  <p className="font-medium text-gray-900">{formData.telefono}</p>
                 )}
               </div>
             </div>
@@ -182,7 +236,7 @@ export function Profile() {
               </div>
               <div className="flex-1">
                 <p className="text-xs text-gray-500 mb-1">Vehículos registrados</p>
-                <p className="font-medium text-gray-900">2/2</p>
+                <p className="font-medium text-gray-900">{vehiculosCount}/2</p>
               </div>
             </div>
           </div>
